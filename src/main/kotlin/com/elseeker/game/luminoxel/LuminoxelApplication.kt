@@ -1,11 +1,11 @@
-package com.elseeker.game.tetris
+package com.elseeker.game.luminoxel
 
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
 
 @SpringBootApplication
-class TetrisApplication
+class LuminoxelApplication
 
 fun main(args: Array<String>) {
-	runApplication<TetrisApplication>(*args)
+	runApplication<LuminoxelApplication>(*args)
 }

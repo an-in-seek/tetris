@@ -1,1 +1,1 @@
-rootProject.name = "tetris"
+rootProject.name = "luminoxel"
