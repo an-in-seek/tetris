@@ -3,8 +3,8 @@
 | 구분 | 내용 |
 |---|---|
 | 프로젝트명 | LUMINOXEL (루미녹셀) — Premium Neon Block Puzzle Game |
-| 문서 버전 | v1.2 |
-| 작성일 | 2026-12-13 (v1.0), 최종 개정일 2026-12-14 (v1.2) |
+| 문서 버전 | v1.3 |
+| 작성일 | 2026-12-13 (v1.0), 최종 개정일 2026-12-14 (v1.3) |
 | 서비스 유형 | 로컬 PC에서 실행하는 웹 기반 낙하 블록 퍼즐 게임 |
 | 디자인 콘셉트 | Premium Neon Arcade |
 | 지원 플랫폼 | PC 웹 브라우저 (P0), 모바일 웹 (P1, Phase 7) |
@@ -20,6 +20,7 @@
 | v1.0 | 2026-12-13 | 최초 작성 |
 | v1.1 | 2026-12-14 | 실행 범위를 로컬 PC 전용으로 변경(Cloud Run 배포, 서버 재현 검증, 세션 API, 요청 제한 제거 → 부록 A로 이동). 결정적 엔진 명세와 게임 규칙 수치(rules v1) 추가, 데이터 모델 보완, 명칭·비주얼 독자화, 모바일 터치 조작 P1로 조정, 개발 단계 재편, 문서 형식을 Markdown으로 변경 |
 | v1.2 | 2026-12-14 | 미결정 사항 확정(§18). 제품명 LUMINOXEL, 패키지와 Gradle 프로젝트 이름 변경, 저장소 Private 운영, Premium Neon Arcade 콘셉트와 UI·블록 팔레트, 크리스털 블록 스타일, 플랫폼 우선순위(PC P0, 모바일 웹 P1, PWA·네이티브 앱 P2). 게임 화면 배치 초안을 독자 배치로 변경 |
+| v1.3 | 2026-12-14 | 구현 전 보완. Kotlin·Gradle 호환성 확인을 Phase 1 완료 기준에 추가, 게임을 끝낸 홀드의 기록 규칙과 `endTick` 확정 방식 명시, DAS/ARR 시작 tick과 좌우 키 전환 규칙 추가, 재시도 대기열을 IndexedDB로 변경하고 413 처리 추가, 조작 이력 서버 검증 강화, 게임 ID를 `getRandomValues()` 기반 UUID로 변경 |
 
 ---
 
@@ -203,7 +204,12 @@
 - 키는 `event.key`가 아니라 `event.code`(물리 키 위치)로 판정한다. 한글 입력 상태에서는 `event.key`가 'ㅋ'나 `Process`로 들어오기 때문이다.
 - OS 키 반복(`event.repeat`)은 무시한다. 연속 이동은 입력 계층이 tick 단위로 직접 만든다.
 - DAS 기본값은 10 tick(약 167ms), ARR 기본값은 2 tick(약 33ms)이며 설정에서 프리셋을 고른다(§7.6).
+- 좌우 이동 키를 누른 tick에 바로 1칸 이동한다. 계속 누르고 있으면 누른 tick부터 DAS만큼 지난 tick에 첫 자동 이동을 하고, 그 뒤로 ARR마다 반복한다.
+  - 예 (DAS 10, ARR 2): tick 0에 누르면 tick 0, 10, 12, 14…에 이동한다.
 - 좌우를 동시에 누르면 나중에 누른 방향을 따른다.
+  - 나중에 누른 키를 놓았을 때 반대쪽 키가 아직 눌려 있으면, 놓은 tick에 반대 방향으로 1칸 이동하고 DAS를 처음부터 다시 센다.
+  - 예 (DAS 10, ARR 2): tick 0에 ←, tick 5에 →를 누르고 tick 20에 →를 놓으면 ← 이동은 tick 0, 20, 30, 32…, → 이동은 tick 5, 15, 17, 19에 일어난다.
+  - 먼저 누른 키를 놓는 것은 현재 방향에 영향을 주지 않는다.
 - 게임 중에는 위 키의 브라우저 기본 동작(스크롤 등)을 `preventDefault()`로 막는다.
 - DAS/ARR은 엔진 규칙이 아니라 입력 계층 설정이다. 조작 이력은 DAS/ARR 처리 후의 논리 동작을 기록하므로, 설정값과 상관없이 재현 결과가 같다.
 
@@ -239,10 +245,12 @@ Phase 7에서 반응형 레이아웃, 터치 조작, 모바일 성능 최적화�
 
 - 게임 화면을 불러온 뒤에는 서버 없이도 게임이 끝까지 진행된다. 시드는 브라우저에서 만든다(§5.2).
 - 게임 종료 후 서버가 응답하지 않아 등록에 실패하면:
-  - 등록 요청을 `localStorage`에 보관하고 재시도 버튼을 보여 준다.
+  - 등록 요청을 IndexedDB의 재시도 대기열에 보관하고 재시도 버튼을 보여 준다. `localStorage`는 출처별 한도(약 5MiB)를 설정·최고 점수와 함께 쓰므로 대기열에 쓰지 않는다.
+  - 대기열 저장에 실패하면(용량 부족 등) "기록을 보관하지 못했습니다"를 화면에 표시하고, 그 자리에서 다시 등록할 수 있게 한다.
   - 다음에 메인 화면이나 게임 화면을 열 때 자동으로 다시 보낸다.
   - 재전송 응답이 중복(409, 기존 `recordId` 포함)이면 성공으로 보고 대기열에서 지운다.
   - 규칙 버전 불일치(409)면 사유를 알리고 대기열에서 지운다.
+- 등록 요청이 본문 크기 한도를 넘어 413을 받으면 "기록이 너무 커서 등록할 수 없습니다"를 표시하고 대기열에서 지운다. 점수와 플레이 결과는 화면과 개인 최고 점수에 그대로 남는다.
 
 ---
 
@@ -348,6 +356,7 @@ I 킥 테이블:
 
 - 현재 블록을 홀드 칸에 넣고, 홀드 칸의 블록(비어 있으면 다음 블록)을 §5.3의 스폰 절차로 꺼낸다.
 - 블록이 고정되기 전까지 한 번만 쓸 수 있다. 이미 쓴 상태에서의 홀드는 아무 일도 하지 않는다.
+- 홀드를 쓸 수 있는 상태라면, 꺼낸 블록이 스폰 위치에서 막혀 Block Out으로 게임이 끝나더라도 그 홀드는 실행된 것으로 본다(§5.10 기록 대상).
 - 홀드 사용 여부는 블록이 고정될 때 초기화된다.
 
 ### 5.8. 고정, 줄 제거, 게임 종료
@@ -366,10 +375,10 @@ I 킥 테이블:
 ### 5.9. tick 처리 순서
 
 ```text
-step(actions):                       # 1 tick
+step(actions):                       # 1 tick, 번호는 tick
   for action in actions:             # 기록된 순서대로
-    apply(action)                    # 하드 드롭은 §5.8 고정까지 수행
-    if gameOver: end
+    apply(action)                    # 하드 드롭은 §5.8 고정, 홀드는 §5.3 스폰까지 수행
+    if gameOver: finish(); return    # 같은 tick의 남은 동작은 버린다
   # 중력 (§5.5)
   interval = softDrop ? min(gravity[level], 2) : gravity[level]
   gravityCounter += 1
@@ -380,11 +389,15 @@ step(actions):                       # 1 tick
   if grounded:
     lockTimer -= 1
     if lockTimer == 0: lock()        # §5.8
+    if gameOver: finish(); return
   tick += 1
+
+finish():
+  endTick = tick + 1                 # 게임이 끝난 tick도 처리한 tick으로 센다
 ```
 
 - 하드 드롭 뒤 같은 tick에 남은 동작은 새로 스폰된 블록에 적용된다.
-- 게임이 끝난 tick의 번호 + 1을 `endTick`이라 하며, 이는 처리한 tick 수이자 플레이 시간(tick)이다.
+- 게임은 동작 처리(하드 드롭, 홀드) 중이나 Lock 판정 중에 끝날 수 있다. 어느 경우든 `endTick`은 게임이 끝난 tick의 번호 + 1이며, 이는 처리한 tick 수이자 플레이 시간(tick)이다.
 
 ### 5.10. 논리 동작
 
@@ -399,9 +412,10 @@ step(actions):                       # 1 tick
 | 4 | `SOFT_DROP_START` | 항상 |
 | 5 | `SOFT_DROP_END` | 항상 |
 | 6 | `HARD_DROP` | 항상 |
-| 7 | `HOLD` | 성공했을 때만 |
+| 7 | `HOLD` | 홀드를 쓸 수 있는 상태일 때 (Block Out으로 끝나도 기록) |
 
-- 실패한 이동, 회전(O 블록 회전 포함), 홀드는 게임 상태를 바꾸지 않으므로 기록하지 않는다. 벽에 붙은 채 DAS로 계속 미는 동안 이력이 불어나는 것을 막는다.
+- 실패한 이동, 회전(O 블록 회전 포함), 이미 쓴 상태의 홀드는 게임 상태를 바꾸지 않으므로 기록하지 않는다. 벽에 붙은 채 DAS로 계속 미는 동안 이력이 불어나는 것을 막는다.
+- 게임을 끝낸 동작(하드 드롭, 홀드)은 반드시 기록한다. 그래야 리플레이가 같은 tick에 같은 이유로 끝난다.
 
 ---
 
@@ -674,7 +688,8 @@ step(actions):                       # 1 tick
 }
 ```
 
-- `gameId`는 게임을 시작할 때 브라우저가 만든 UUID(`crypto.randomUUID()`)다. 같은 게임의 중복 등록을 막는다.
+- `gameId`는 게임을 시작할 때 브라우저가 `crypto.getRandomValues()`로 만든 UUID v4다. 같은 게임의 중복 등록을 막는다.
+  - `crypto.randomUUID()`는 보안 컨텍스트(HTTPS, `127.0.0.1`)에서만 쓸 수 있어, 모바일 기기가 `http://192.168.x.x`로 접속하는 경우(Phase 7)에 동작하지 않는다. 그래서 처음부터 `getRandomValues()` 방식을 쓴다.
 
 서버 검사:
 
@@ -682,7 +697,11 @@ step(actions):                       # 1 tick
 - `rulesVersion`이 서버의 현재 버전과 같은지
 - `seed`가 uint32 범위인지
 - `level`이 `floor(clearedLines / 10) + 1`과 같은지
-- `playTicks`가 `inputLog.endTick`과 같은지
+- `playTicks`가 `inputLog.endTick`과 같고 1 이상인지
+- 조작 이력 형식(§8.3)
+  - `format`이 1인지
+  - 각 이벤트가 `[tick 차이, 동작 코드]` 두 원소 배열이고, tick 차이는 0 이상의 정수, 동작 코드는 0~7의 정수인지
+  - 누적 tick(tick 차이의 합)이 모두 `endTick` 미만인지. 예: `endTick: 100`이면 마지막 tick은 99이므로 `[[100, 6]]`은 거부한다.
 - 요청 본문이 5MB 이하인지
 
 응답 `201 Created`:
@@ -774,6 +793,7 @@ CREATE INDEX idx_game_record_ranking
 | 영역 | 선택 | 비고 |
 |---|---|---|
 | 언어 / 런타임 | Kotlin 2.4.21, JDK 25 | Gradle toolchain |
+| 빌드 도구 | Gradle Wrapper 9.9.4 | Kotlin Gradle 플러그인의 공식 호환 범위를 Phase 1에서 확인 (§14) |
 | 프레임워크 | Spring Boot 4.2.0 | Web MVC, Thymeleaf, Data JPA, Validation |
 | 마이그레이션 | Flyway | `spring-boot-starter-flyway`, `flyway-database-postgresql` |
 | JSON | Jackson 3 (`tools.jackson`) | |
@@ -907,6 +927,8 @@ luminoxel/                                # 저장소 이름 변경(Phase 1) 때
 - 고스트 블록 착지 위치
 - 홀드: 1회 제한, 홀드 칸이 비었을 때 다음 블록 꺼내기, 홀드로 꺼낸 블록의 Block Out
 - 같은 tick에 하드 드롭 뒤 남은 동작이 새 블록에 적용되는지
+- 게임 종료 시점별 `endTick`: 홀드로 꺼낸 블록의 Block Out, 하드 드롭 후 Lock Out, 하드 드롭 후 다음 블록의 Block Out, Lock 판정 중 종료. 모두 종료된 tick 번호 + 1이고, 같은 tick의 남은 동작은 버려지는지
+- 위 종료 경우 각각을 골든 리플레이로 고정한다(게임을 끝낸 홀드가 이력에 남아 같은 tick에 종료되는지 포함)
 - 엔진 순수성: `engine/`에서 금지 API를 쓰는지 정적 검사
 - 결정적 재현: 골든 리플레이를 재생해 최종 보드 해시, 점수, 레벨, 줄 수, `endTick`이 일치하는지
 
@@ -914,18 +936,21 @@ luminoxel/                                # 저장소 이름 변경(Phase 1) 때
 
 ### 13.2. 클라이언트 테스트 (`node:test`)
 
-- DAS/ARR 프리셋별로 tick 단위 논리 동작이 맞게 생성되는지
+- DAS/ARR 프리셋별로 tick 단위 논리 동작이 맞게 생성되는지 (§4.3의 두 tick 예시 포함)
+- 이미 쓴 상태의 홀드는 기록하지 않고, 게임을 끝낸 홀드는 기록하는지
+- 게임 ID가 `getRandomValues()` 기반 UUID v4 형식인지
 - 좌우 동시 입력 처리
 - `event.code` 매핑과 `event.repeat` 무시
 - 실패한 이동·회전·홀드가 기록되지 않는지
 - 조작 이력 인코딩 (tick 차이)
 - 일시 정지 중 tick 정지, 정지 시 눌린 키 해제와 `SOFT_DROP_END` 기록
-- 등록 재시도 대기열: 중복 409는 성공 처리, 버전 409는 삭제
+- 등록 재시도 대기열(IndexedDB): 중복 409는 성공 처리, 버전 409와 413은 안내 후 삭제, 저장 실패 시 화면 표시
 
 ### 13.3. 백엔드 테스트
 
 - 기록 등록 정상 흐름과 순위 반환
 - 검사 실패: 닉네임 규칙, 시드 범위, 레벨 불일치, `playTicks`와 `endTick` 불일치(400), 중복 `gameId`(409), 버전 불일치(409), 크기 초과(413)
+- 조작 이력 검사 실패(400): `format`이 1이 아님, 음수나 정수가 아닌 tick 차이, 0~7 밖의 동작 코드, 원소 수가 2가 아닌 이벤트, `endTick` 이상인 누적 tick(예: `endTick: 100`, `[[100, 6]]`)
 - 같은 `gameId` 동시 등록 시 409
 - 랭킹 정렬과 동점 처리 (`id`까지), rules_version별 분리
 - PostgreSQL 통합 테스트 (Testcontainers)와 Flyway 마이그레이션
@@ -950,7 +975,7 @@ Playwright의 Chromium, Firefox, WebKit 엔진에서 다음 시나리오를 검�
 | 단계 | 개발 범위 | 완료 기준 |
 |---|---|---|
 | Phase 0 | 제품명, 패키지·프로젝트 이름, 디자인 콘셉트, 팔레트 확정 | 완료 (v1.2, §18) |
-| Phase 1 | 기본 뼈대: Spring Boot 3개 화면, PostgreSQL(Docker Compose)과 Flyway, JS 테스트 도구, GitHub 저장소 이름 변경(Private 유지) | `./gradlew bootRun`으로 빈 화면이 뜨고 `./gradlew check` 통과 |
+| Phase 1 | 기본 뼈대: Spring Boot 3개 화면, PostgreSQL(Docker Compose)과 Flyway, JS 테스트 도구, GitHub 저장소 이름 변경(Private 유지), Kotlin·Gradle 호환성 확인 | 새로 클론한 환경에서 `./gradlew clean check --warning-mode all`이 Kotlin·Gradle 호환성 경고 없이 통과하고 `./gradlew bootRun`으로 빈 화면이 뜸. 경고가 나오거나 Gradle 버전이 Kotlin 공식 호환 범위를 벗어나면 지원 범위 안의 Gradle 버전으로 고정 |
 | Phase 2 | 결정적 엔진 코어: PRNG, 7-Bag, 보드, 스폰, 이동·회전(SRS)·충돌, 고정 tick 루프, 조작 이력 기록 | 해당 범위의 §13.1 테스트 통과 |
 | Phase 3 | 규칙 완성: 낙하, Lock Delay, 줄 제거, 점수·레벨, 홀드, 고스트, 다음 블록, 게임 종료, 일시 정지 | §13.1 테스트 전체 통과, 첫 골든 리플레이 확정 |
 | Phase 4 | 입력과 화면: 키보드(DAS/ARR), Canvas 렌더러, 크리스털 블록 스타일, PC UI와 화면 배치 확정, 설정 | 지원 브라우저에서 플레이 가능, 블록 색 구분 검증(§7.2) |
