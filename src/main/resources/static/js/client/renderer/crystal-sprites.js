@@ -22,7 +22,7 @@ function createCanvas(size) {
 }
 
 /** 칸 하나 크기(px)의 크리스털 블록을 그린다. pad만큼 바깥 여백에 은은한 발광을 둔다. */
-function drawCrystal(color, cell, pad, glow) {
+function drawCrystal(color, cell, pad, glow, lowEffects) {
   const size = cell + pad * 2;
   const canvas = createCanvas(size);
   const ctx = canvas.getContext('2d');
@@ -33,8 +33,8 @@ function drawCrystal(color, cell, pad, glow) {
   const radius = Math.max(1.5, cell * 0.12);
   const bevel = Math.max(2, Math.round(cell * 0.16));
 
-  // 은은한 발광
-  if (glow) {
+  // 은은한 발광 (모바일 최적화 모드에서는 끔)
+  if (glow && !lowEffects) {
     ctx.save();
     ctx.shadowColor = rgba(color, 0.55);
     ctx.shadowBlur = cell * 0.45;
@@ -44,13 +44,17 @@ function drawCrystal(color, cell, pad, glow) {
     ctx.restore();
   }
 
-  // 바탕: 왼쪽 위가 밝고 오른쪽 아래가 어두운 그라데이션
-  const base = ctx.createLinearGradient(x, y, x + w, y + w);
-  base.addColorStop(0, shade(color, 0.28));
-  base.addColorStop(0.55, color);
-  base.addColorStop(1, shade(color, -0.32));
+  // 바탕: 기본은 그라데이션, 모바일 최적화 모드에서는 단색
   roundedRect(ctx, x, y, w, w, radius);
-  ctx.fillStyle = base;
+  if (lowEffects) {
+    ctx.fillStyle = color;
+  } else {
+    const base = ctx.createLinearGradient(x, y, x + w, y + w);
+    base.addColorStop(0, shade(color, 0.28));
+    base.addColorStop(0.55, color);
+    base.addColorStop(1, shade(color, -0.32));
+    ctx.fillStyle = base;
+  }
   ctx.fill();
 
   // 입체 모서리(베벨): 위·왼쪽은 밝게, 아래·오른쪽은 어둡게
@@ -67,21 +71,23 @@ function drawCrystal(color, cell, pad, glow) {
   };
   const r = x + w;
   const b = y + w;
-  facet([x, y, r, y, r - bevel, y + bevel, x + bevel, y + bevel], 'rgba(255, 255, 255, 0.38)');
-  facet([x, y, x + bevel, y + bevel, x + bevel, b - bevel, x, b], 'rgba(255, 255, 255, 0.16)');
-  facet([x, b, x + bevel, b - bevel, r - bevel, b - bevel, r, b], 'rgba(4, 8, 20, 0.38)');
-  facet([r, y, r, b, r - bevel, b - bevel, r - bevel, y + bevel], 'rgba(4, 8, 20, 0.24)');
+  facet([x, y, r, y, r - bevel, y + bevel, x + bevel, y + bevel], lowEffects ? 'rgba(255, 255, 255, 0.28)' : 'rgba(255, 255, 255, 0.38)');
+  facet([x, y, x + bevel, y + bevel, x + bevel, b - bevel, x, b], lowEffects ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.16)');
+  facet([x, b, x + bevel, b - bevel, r - bevel, b - bevel, r, b], lowEffects ? 'rgba(4, 8, 20, 0.30)' : 'rgba(4, 8, 20, 0.38)');
+  facet([r, y, r, b, r - bevel, b - bevel, r - bevel, y + bevel], lowEffects ? 'rgba(4, 8, 20, 0.18)' : 'rgba(4, 8, 20, 0.24)');
 
-  // 안쪽 결정면: 대각선 광택
-  const ix = x + bevel;
-  const iw = w - bevel * 2;
-  const shine = ctx.createLinearGradient(ix, ix - x + y, ix + iw, ix - x + y + iw);
-  shine.addColorStop(0, 'rgba(255, 255, 255, 0.30)');
-  shine.addColorStop(0.45, 'rgba(255, 255, 255, 0.04)');
-  shine.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
-  shine.addColorStop(1, 'rgba(255, 255, 255, 0.08)');
-  ctx.fillStyle = shine;
-  ctx.fillRect(ix, y + bevel, iw, iw);
+  // 안쪽 결정면: 대각선 광택 (모바일 최적화 모드에서는 생략)
+  if (!lowEffects) {
+    const ix = x + bevel;
+    const iw = w - bevel * 2;
+    const shine = ctx.createLinearGradient(ix, ix - x + y, ix + iw, ix - x + y + iw);
+    shine.addColorStop(0, 'rgba(255, 255, 255, 0.30)');
+    shine.addColorStop(0.45, 'rgba(255, 255, 255, 0.04)');
+    shine.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
+    shine.addColorStop(1, 'rgba(255, 255, 255, 0.08)');
+    ctx.fillStyle = shine;
+    ctx.fillRect(ix, y + bevel, iw, iw);
+  }
   ctx.restore();
 
   // 경계선: 빠른 플레이에서도 칸 경계가 분명하도록
@@ -94,10 +100,12 @@ function drawCrystal(color, cell, pad, glow) {
   ctx.stroke();
 
   // 반짝임 점
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-  ctx.beginPath();
-  ctx.arc(x + bevel * 1.25, y + bevel * 1.25, Math.max(0.8, cell * 0.045), 0, Math.PI * 2);
-  ctx.fill();
+  if (!lowEffects) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.beginPath();
+    ctx.arc(x + bevel * 1.25, y + bevel * 1.25, Math.max(0.8, cell * 0.045), 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   return canvas;
 }
@@ -108,12 +116,13 @@ export class CrystalSprites {
   }
 
   /** {canvas, pad}를 돌려준다. canvas는 (cell + 2*pad) 크기이며 칸의 왼쪽 위에서 pad만큼 바깥쪽부터 그린다. */
-  get(type, cell, { glow = true } = {}) {
-    const key = `${type}:${cell}:${glow}`;
+  get(type, cell, { glow = true, lowEffects = false } = {}) {
+    const useGlow = glow && !lowEffects;
+    const key = `${type}:${cell}:${useGlow}:${lowEffects}`;
     let sprite = this.cache.get(key);
     if (!sprite) {
-      const pad = glow ? Math.ceil(cell * 0.5) : 0;
-      sprite = { canvas: drawCrystal(BLOCK_COLORS[type], cell, pad, glow), pad };
+      const pad = useGlow ? Math.ceil(cell * 0.5) : 0;
+      sprite = { canvas: drawCrystal(BLOCK_COLORS[type], cell, pad, useGlow, lowEffects), pad };
       this.cache.set(key, sprite);
     }
     return sprite;

@@ -3,15 +3,20 @@
 import { createIndexedDbStore } from './client/api/retry-queue.js';
 import { CrystalSprites } from './client/renderer/crystal-sprites.js';
 import { createStore } from './client/storage.js';
-import { applyMotionClass, bindSettingsDialog, flushPendingRecords, formatScore } from './client/ui.js';
+import { applyEffectsClass, applyMotionClass, bindSettingsDialog, flushPendingRecords, formatScore } from './client/ui.js';
 import { SHAPES } from './engine/pieces.js';
 import { RULES_VERSION } from './engine/rules.js';
 
 const store = createStore();
-applyMotionClass(store.loadSettings());
+let lowEffects = false;
+function applyVisualSettings(settings) {
+  applyMotionClass(settings);
+  lowEffects = applyEffectsClass(settings);
+  drawHero();
+}
 document.getElementById('best-score').textContent = formatScore(store.bestScore(RULES_VERSION));
 
-const settingsDialog = bindSettingsDialog(store, { onSave: applyMotionClass });
+const settingsDialog = bindSettingsDialog(store, { onSave: applyVisualSettings });
 document.getElementById('settings-button').addEventListener('click', () => settingsDialog.open());
 
 window.addEventListener('keydown', (event) => {
@@ -35,16 +40,17 @@ const canvas = document.getElementById('hero-canvas');
 const sprites = new CrystalSprites();
 
 function drawHero() {
-  const dpr = window.devicePixelRatio || 1;
+  const rawDpr = window.devicePixelRatio || 1;
+  const dpr = lowEffects ? Math.min(rawDpr, 2) : rawDpr;
   const rect = canvas.getBoundingClientRect();
-  if (rect.width === 0) return;
+  if (rect.width === 0 || rect.height === 0) return;
   canvas.width = Math.round(rect.width * dpr);
   canvas.height = Math.round(rect.height * dpr);
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const base = Math.min(canvas.width, canvas.height) * 0.075;
   for (const [type, px, py, scale, angle] of ARRANGEMENT) {
-    const cell = Math.round(base * scale);
+    const cell = Math.max(6, Math.round(base * scale));
     const cells = SHAPES[type][0];
     const xs = cells.map(([x]) => x);
     const ys = cells.map(([, y]) => y);
@@ -55,7 +61,7 @@ function drawHero() {
     ctx.rotate((angle * Math.PI) / 180);
     ctx.globalAlpha = 0.55 + 0.45 * Math.min(1, scale);
     for (const [x, y] of cells) {
-      const sprite = sprites.get(type, cell, { glow: true });
+      const sprite = sprites.get(type, cell, { glow: !lowEffects, lowEffects });
       ctx.drawImage(
         sprite.canvas,
         -w / 2 + (x - Math.min(...xs)) * cell - sprite.pad,
@@ -67,9 +73,11 @@ function drawHero() {
 }
 
 new ResizeObserver(drawHero).observe(canvas);
+applyVisualSettings(store.loadSettings());
 
 const queue = createIndexedDbStore();
-globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener('change', () => applyMotionClass(store.loadSettings()));
+globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener('change', () => applyVisualSettings(store.loadSettings()));
+globalThis.matchMedia?.('(pointer: coarse), (max-width: 767px)').addEventListener('change', () => applyVisualSettings(store.loadSettings()));
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) flushPendingRecords(queue); // 뒤로 가기 캐시에서 돌아온 경우
 });

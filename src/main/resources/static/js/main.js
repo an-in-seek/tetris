@@ -6,21 +6,24 @@ import { GameLoop } from './client/game-loop.js';
 import { createGameId, createSeed, parseSeed } from './client/ids.js';
 import { Control, InputController, TIMING_PRESETS } from './client/input/input-controller.js';
 import { createKeyboardHandler } from './client/input/keyboard.js';
+import { createTouchController } from './client/input/touch.js';
 import { BoardRenderer, PreviewRenderer } from './client/renderer/board-renderer.js';
 import { CrystalSprites } from './client/renderer/crystal-sprites.js';
 import { GameSession } from './client/session.js';
 import { createStore } from './client/storage.js';
-import { applyMotionClass, bindSettingsDialog, flushPendingRecords, formatScore, formatTicks } from './client/ui.js';
+import { applyEffectsClass, applyMotionClass, bindSettingsDialog, flushPendingRecords, formatScore, formatTicks } from './client/ui.js';
 import { RULES_VERSION, VISIBLE_HEIGHT } from './engine/rules.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
   body: document.body,
   arena: $('arena'),
+  arenaInner: $('arena').querySelector('.arena-inner'),
   frame: $('board-frame'),
   board: $('board'),
   next: $('next'),
   hold: $('hold'),
+  touchControls: $('touch-controls'),
   score: $('stat-score'),
   level: $('stat-level'),
   lines: $('stat-lines'),
@@ -70,8 +73,12 @@ function applySettings(next) {
   settings = next;
   input.setTiming(TIMING_PRESETS[settings.timing]);
   const reducedMotion = applyMotionClass(settings);
-  boardRenderer.setOptions({ ghost: settings.ghost, reducedMotion });
-  if (session) render();
+  const lowEffects = applyEffectsClass(settings);
+  boardRenderer.setOptions({ ghost: settings.ghost, reducedMotion, lowEffects });
+  nextRenderer.setOptions({ lowEffects });
+  holdRenderer.setOptions({ lowEffects });
+  sprites.clear();
+  if (session) layout();
 }
 
 // --- 한 판 진행 -------------------------------------------------------------
@@ -79,6 +86,7 @@ function applySettings(next) {
 function newGame() {
   cancelCountdown();
   loop.stop();
+  touch.releaseAll({ notify: false });
   input.reset();
   // ?seed= 는 테스트 서버(bootTestRun)에서만 받는다. 평소에는 PRD §5.2대로 무작위 시드를 쓴다.
   const forcedSeed = el.body.dataset.seedParameter === 'true' ? parseSeed(new URLSearchParams(location.search).get('seed')) : null;
@@ -136,6 +144,7 @@ function pause() {
   if (!['ready', 'playing', 'resuming'].includes(state)) return;
   cancelCountdown();
   loop.stop();
+  touch.releaseAll({ notify: false });
   input.suspend();
   setState('paused');
   el.pauseOverlay.hidden = false;
@@ -210,14 +219,16 @@ function layout() {
   const side = el.next.closest('.side');
   const sideWidth = side.getBoundingClientRect().width;
   const arenaStyle = getComputedStyle(el.arena);
+  const innerStyle = getComputedStyle(el.arenaInner);
   const frameStyle = getComputedStyle(el.frame);
+  const gap = parseFloat(innerStyle.columnGap || innerStyle.gap) || 0;
   const sum = (style, ...props) => props.reduce((total, prop) => total + parseFloat(style[prop]), 0);
   // 보드 프레임의 안쪽 여백과 테두리만큼 캔버스가 차지할 수 있는 공간이 줄어든다.
   const frameX = sum(frameStyle, 'paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth');
   const frameY = sum(frameStyle, 'paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth');
   const maxHeight = arenaRect.height - sum(arenaStyle, 'paddingTop', 'paddingBottom') - frameY;
-  const maxWidth = arenaRect.width - sum(arenaStyle, 'paddingLeft', 'paddingRight') - sideWidth - 28 - frameX;
-  boardRenderer.fit(maxWidth, maxHeight);
+  const maxWidth = arenaRect.width - sum(arenaStyle, 'paddingLeft', 'paddingRight') - sideWidth - gap - frameX;
+  if (maxWidth > 0 && maxHeight > 0) boardRenderer.fit(maxWidth, maxHeight);
   nextRenderer.fit(el.next.clientWidth, el.next.clientHeight);
   holdRenderer.fit(el.hold.clientWidth, el.hold.clientHeight);
   render();
@@ -227,6 +238,7 @@ function layout() {
 
 function finishGame() {
   loop.stop();
+  touch.releaseAll({ notify: false });
   input.suspend();
   setState('over');
   el.frame.classList.add('game-over');
@@ -336,6 +348,21 @@ const onKey = createKeyboardHandler({
   },
 });
 
+const touch = createTouchController({
+  container: el.touchControls,
+  isActive() {
+    return !anyDialogOpen() && state === 'playing';
+  },
+  onControl(control, pressed) {
+    if (control === Control.PAUSE) {
+      if (pressed) togglePause();
+      return;
+    }
+    if (pressed) input.press(control);
+    else input.release(control);
+  },
+});
+
 window.addEventListener('keydown', onKey);
 window.addEventListener('keyup', onKey);
 window.addEventListener('blur', pause);
@@ -367,8 +394,11 @@ el.gameOver.addEventListener('close', () => {
 el.registerForm.addEventListener('submit', submitRecord);
 
 new ResizeObserver(layout).observe(el.arena);
+window.addEventListener('orientationchange', () => requestAnimationFrame(layout));
+window.visualViewport?.addEventListener('resize', layout);
 
 globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener('change', () => applySettings(settings));
+globalThis.matchMedia?.('(pointer: coarse), (max-width: 767px)').addEventListener('change', () => applySettings(settings));
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) flushPendingRecords(queue); // 뒤로 가기 캐시에서 돌아온 경우
 });

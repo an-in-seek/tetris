@@ -6,7 +6,12 @@ const SETTINGS_KEY = 'luminoxel.settings';
 const NICKNAME_KEY = 'luminoxel.nickname';
 const bestScoreKey = (rulesVersion) => `luminoxel.bestScore.v${rulesVersion}`;
 
-export const DEFAULT_SETTINGS = Object.freeze({ timing: 'normal', ghost: true, reducedMotion: 'system' });
+export const DEFAULT_SETTINGS = Object.freeze({
+  timing: 'normal',
+  ghost: true,
+  reducedMotion: 'system',
+  effects: 'auto',
+});
 
 function read(storage, key) {
   try {
@@ -40,6 +45,7 @@ export function createStore(storage = globalThis.localStorage) {
         reducedMotion: ['system', 'on', 'off'].includes(saved.reducedMotion)
           ? saved.reducedMotion
           : DEFAULT_SETTINGS.reducedMotion,
+        effects: ['auto', 'high', 'low'].includes(saved.effects) ? saved.effects : DEFAULT_SETTINGS.effects,
       };
     },
     saveSettings(settings) {

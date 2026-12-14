@@ -146,9 +146,11 @@ describe('LocalStorage', () => {
   it('설정 기본값과 잘못된 값 처리', () => {
     const storage = memoryStorage();
     const store = createStore(storage);
-    assert.deepEqual(store.loadSettings(), { timing: 'normal', ghost: true, reducedMotion: 'system' });
-    storage.setItem('luminoxel.settings', '{"timing":"turbo","ghost":false,"reducedMotion":"on"}');
-    assert.deepEqual(store.loadSettings(), { timing: 'normal', ghost: false, reducedMotion: 'on' });
+    assert.deepEqual(store.loadSettings(), { timing: 'normal', ghost: true, reducedMotion: 'system', effects: 'auto' });
+    storage.setItem('luminoxel.settings', '{"timing":"turbo","ghost":false,"reducedMotion":"on","effects":"low"}');
+    assert.deepEqual(store.loadSettings(), { timing: 'normal', ghost: false, reducedMotion: 'on', effects: 'low' });
+    storage.setItem('luminoxel.settings', '{"effects":"ultra"}');
+    assert.equal(store.loadSettings().effects, 'auto');
     storage.setItem('luminoxel.settings', 'not json');
     assert.equal(store.loadSettings().timing, 'normal');
   });

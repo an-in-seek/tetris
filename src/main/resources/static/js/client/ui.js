@@ -21,10 +21,23 @@ export function resolveReducedMotion(setting) {
   return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 }
 
+/** 모바일 기기 60 FPS 유지를 위해 발광·그라데이션 강도를 낮출지 결정한다 (§4.3). */
+export function resolveLowEffects(setting) {
+  if (setting === 'low') return true;
+  if (setting === 'high') return false;
+  return globalThis.matchMedia?.('(pointer: coarse), (max-width: 767px)').matches ?? false;
+}
+
 export function applyMotionClass(settings) {
   const reduced = resolveReducedMotion(settings.reducedMotion);
   document.body.classList.toggle('reduce-motion', reduced);
   return reduced;
+}
+
+export function applyEffectsClass(settings) {
+  const low = resolveLowEffects(settings.effects);
+  document.body.classList.toggle('low-effects', low);
+  return low;
 }
 
 export function showToast(text, tone = 'info') {
@@ -50,6 +63,7 @@ export function bindSettingsDialog(store, { onSave = () => {}, onClose = () => {
     form.elements.timing.value = settings.timing;
     form.elements.ghost.checked = settings.ghost;
     form.elements.reducedMotion.value = settings.reducedMotion;
+    if (form.elements.effects) form.elements.effects.value = settings.effects;
   }
 
   dialog.addEventListener('close', () => {
@@ -58,6 +72,7 @@ export function bindSettingsDialog(store, { onSave = () => {}, onClose = () => {
         timing: form.elements.timing.value,
         ghost: form.elements.ghost.checked,
         reducedMotion: form.elements.reducedMotion.value,
+        effects: form.elements.effects ? form.elements.effects.value : 'auto',
       };
       store.saveSettings(settings);
       onSave(store.loadSettings());

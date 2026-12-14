@@ -16,21 +16,28 @@ export class BoardRenderer {
     this.ctx = canvas.getContext('2d');
     this.sprites = sprites;
     this.cell = 0;
+    this.cssCell = 0;
     this.effects = [];
-    this.options = { ghost: true, reducedMotion: false };
+    this.options = { ghost: true, reducedMotion: false, lowEffects: false };
   }
 
   setOptions(options) {
     this.options = { ...this.options, ...options };
   }
 
+  effectiveDpr() {
+    const raw = globalThis.devicePixelRatio || 1;
+    return this.options.lowEffects ? Math.min(raw, 2) : raw;
+  }
+
   /** 주어진 CSS 크기 안에 맞는 가장 큰 칸 크기로 캔버스를 맞춘다. */
   fit(maxCssWidth, maxCssHeight) {
-    const dpr = globalThis.devicePixelRatio || 1;
+    const dpr = this.effectiveDpr();
     const cssCell = Math.max(8, Math.floor(Math.min(maxCssWidth / BOARD_WIDTH, maxCssHeight / VIEW_ROWS)));
     const cell = Math.round(cssCell * dpr);
-    if (cell === this.cell) return cssCell;
+    if (cell === this.cell && cssCell === this.cssCell) return cssCell;
     this.cell = cell;
+    this.cssCell = cssCell;
     this.canvas.width = cell * BOARD_WIDTH;
     this.canvas.height = cell * VIEW_ROWS;
     this.canvas.style.width = `${cssCell * BOARD_WIDTH}px`;
@@ -64,10 +71,14 @@ export class BoardRenderer {
     ctx.clearRect(0, 0, width, height);
 
     // 보드 바탕과 격자
-    const bg = ctx.createLinearGradient(0, 0, 0, height);
-    bg.addColorStop(0, '#0d1322');
-    bg.addColorStop(1, UI_COLORS.board);
-    ctx.fillStyle = bg;
+    if (this.options.lowEffects) {
+      ctx.fillStyle = UI_COLORS.board;
+    } else {
+      const bg = ctx.createLinearGradient(0, 0, 0, height);
+      bg.addColorStop(0, '#0d1322');
+      bg.addColorStop(1, UI_COLORS.board);
+      ctx.fillStyle = bg;
+    }
     ctx.fillRect(0, 0, width, height);
     ctx.fillStyle = 'rgba(4, 7, 15, 0.55)';
     ctx.fillRect(0, 0, width, cell);
@@ -117,7 +128,10 @@ export class BoardRenderer {
   }
 
   drawCell(type, x, y, glow) {
-    const sprite = this.sprites.get(type, this.cell, { glow });
+    const sprite = this.sprites.get(type, this.cell, {
+      glow: glow && !this.options.lowEffects,
+      lowEffects: this.options.lowEffects,
+    });
     this.ctx.drawImage(sprite.canvas, x * this.cell - sprite.pad, this.rowTop(y) - sprite.pad);
   }
 
@@ -157,13 +171,18 @@ export class BoardRenderer {
         for (const y of effect.rows) {
           if (y >= VIEW_ROWS) continue;
           const top = this.rowTop(y);
-          const grad = ctx.createLinearGradient(0, top, 0, top + cell);
-          grad.addColorStop(0, rgba(UI_COLORS.brand, 0));
-          grad.addColorStop(0.5, `rgba(240, 253, 255, ${0.85 * alpha})`);
-          grad.addColorStop(1, rgba(UI_COLORS.brand, 0));
-          ctx.fillStyle = grad;
-          const spread = width * (0.5 + 0.5 * Math.min(1, t * 3));
-          ctx.fillRect((width - spread) / 2, top - cell * 0.25, spread, cell * 1.5);
+          if (this.options.lowEffects) {
+            ctx.fillStyle = `rgba(240, 253, 255, ${0.65 * alpha})`;
+            ctx.fillRect(0, top, width, cell);
+          } else {
+            const grad = ctx.createLinearGradient(0, top, 0, top + cell);
+            grad.addColorStop(0, rgba(UI_COLORS.brand, 0));
+            grad.addColorStop(0.5, `rgba(240, 253, 255, ${0.85 * alpha})`);
+            grad.addColorStop(1, rgba(UI_COLORS.brand, 0));
+            ctx.fillStyle = grad;
+            const spread = width * (0.5 + 0.5 * Math.min(1, t * 3));
+            ctx.fillRect((width - spread) / 2, top - cell * 0.25, spread, cell * 1.5);
+          }
         }
       }
     }
@@ -178,12 +197,21 @@ export class PreviewRenderer {
     this.slots = slots;
     this.sprites = sprites;
     this.signature = '';
+    this.lowEffects = false;
+  }
+
+  setOptions({ lowEffects = false } = {}) {
+    if (this.lowEffects === lowEffects) return;
+    this.lowEffects = lowEffects;
+    this.signature = '';
   }
 
   fit(cssWidth, cssHeight) {
-    const dpr = globalThis.devicePixelRatio || 1;
+    const raw = globalThis.devicePixelRatio || 1;
+    const dpr = this.lowEffects ? Math.min(raw, 2) : raw;
     const width = Math.round(cssWidth * dpr);
     const height = Math.round(cssHeight * dpr);
+    if (width <= 0 || height <= 0) return;
     if (width === this.canvas.width && height === this.canvas.height) return;
     this.canvas.width = width;
     this.canvas.height = height;
@@ -192,7 +220,8 @@ export class PreviewRenderer {
 
   /** types: 슬롯별 블록 종류(없으면 null). dimmed면 흐리게 그린다. */
   draw(types, { dimmed = false } = {}) {
-    const signature = `${types.join(',')}|${dimmed}|${this.canvas.width}x${this.canvas.height}`;
+    if (this.canvas.width === 0 || this.canvas.height === 0) return;
+    const signature = `${types.join(',')}|${dimmed}|${this.lowEffects}|${this.canvas.width}x${this.canvas.height}`;
     if (signature === this.signature) return;
     this.signature = signature;
     const { ctx, canvas } = this;
@@ -201,7 +230,7 @@ export class PreviewRenderer {
     types.forEach((type, index) => {
       if (!type) return;
       const emphasis = index === 0 ? 1 : 0.78;
-      const cell = Math.floor(Math.min(canvas.width / 5.2, slotHeight / 3) * emphasis);
+      const cell = Math.max(4, Math.floor(Math.min(canvas.width / 5.2, slotHeight / 3) * emphasis));
       const cells = SHAPES[type][0];
       const xs = cells.map(([x]) => x);
       const ys = cells.map(([, y]) => y);
@@ -213,7 +242,10 @@ export class PreviewRenderer {
       const offsetY = index * slotHeight + (slotHeight - (maxY - minY + 1) * cell) / 2;
       ctx.globalAlpha = dimmed ? 0.3 : index === 0 ? 1 : 0.85;
       for (const [x, y] of cells) {
-        const sprite = this.sprites.get(type, cell, { glow: index === 0 && !dimmed });
+        const sprite = this.sprites.get(type, cell, {
+          glow: !this.lowEffects && index === 0 && !dimmed,
+          lowEffects: this.lowEffects,
+        });
         ctx.drawImage(
           sprite.canvas,
           offsetX + (x - minX) * cell - sprite.pad,

@@ -30,6 +30,16 @@
       </div>
     </fieldset>
 
+    <fieldset class="field">
+      <legend>그래픽 효과 (발광·그라데이션)</legend>
+      <div class="segmented">
+        <label><input type="radio" name="effects" value="auto"><span>자동<small>기기 맞춤</small></span></label>
+        <label><input type="radio" name="effects" value="high"><span>높음<small>기본</small></span></label>
+        <label><input type="radio" name="effects" value="low"><span>낮음<small>모바일 최적화</small></span></label>
+      </div>
+      <p class="hint">낮음은 발광과 그라데이션 강도를 줄여 모바일 기기에서도 60 FPS를 유지하도록 돕습니다.</p>
+    </fieldset>
+
     <div class="dialog-actions">
       <button class="btn btn-primary" type="submit" value="save">저장</button>
       <button class="btn btn-ghost" type="submit" value="cancel" formnovalidate>취소</button>
