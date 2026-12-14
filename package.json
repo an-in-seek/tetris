@@ -1,0 +1,14 @@
+{
+  "name": "luminoxel-tests",
+  "private": true,
+  "description": "LUMINOXEL JS 단위 테스트와 E2E 테스트 전용. 런타임에 포함되지 않는다.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"src/test/javascript/**/*.test.js\"",
+    "e2e": "playwright test",
+    "golden": "node src/test/javascript/support/generate-golden.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.54.2"
+  }
+}

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>랭킹 · LUMINOXEL</title>
+  <link rel="icon" type="image/svg+xml" th:href="@{/assets/favicon.svg}">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body class="page page-ranking">
+<header class="topbar">
+  <a class="logo" th:href="@{/}" aria-label="LUMINOXEL 메인 화면">LUMINOXEL</a>
+  <nav class="topbar-actions">
+    <a class="btn btn-ghost" th:href="@{/}">메인</a>
+    <a class="btn btn-primary" th:href="@{/game}">게임 시작</a>
+  </nav>
+</header>
+
+<main class="ranking-main">
+  <div class="ranking-head">
+    <div>
+      <p class="eyebrow">THIS PC · TOP 100</p>
+      <h1 class="ranking-title">랭킹</h1>
+    </div>
+    <form class="version-form" method="get" th:action="@{/ranking}">
+      <label for="rulesVersion">규칙 버전</label>
+      <select id="rulesVersion" name="rulesVersion">
+        <option th:each="v : ${availableVersions}"
+                th:value="${v}"
+                th:selected="${v == rulesVersion}"
+                th:text="${v == currentRulesVersion} ? |v${v} (현재)| : |v${v}|">v1</option>
+      </select>
+      <button class="btn btn-ghost" type="submit">보기</button>
+    </form>
+  </div>
+
+  <p class="notice" th:if="${rulesVersion != currentRulesVersion}">
+    이전 규칙 버전의 기록입니다. 조회만 할 수 있습니다.
+  </p>
+
+  <div class="panel ranking-panel">
+    <p class="empty" th:if="${#lists.isEmpty(entries)}">아직 등록된 기록이 없습니다. 첫 기록의 주인공이 되어 보세요.</p>
+    <table class="ranking-table" th:unless="${#lists.isEmpty(entries)}">
+      <thead>
+      <tr>
+        <th scope="col" class="col-rank">순위</th>
+        <th scope="col">닉네임</th>
+        <th scope="col" class="num">점수</th>
+        <th scope="col" class="num">레벨</th>
+        <th scope="col" class="num">줄</th>
+        <th scope="col" class="num">플레이 시간</th>
+        <th scope="col" class="num">등록 일시</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr th:each="e : ${entries}" th:classappend="${e.rank <= 3} ? |top top-${e.rank}|">
+        <td class="col-rank" th:text="${e.rank}">1</td>
+        <td class="nickname" th:text="${e.nickname}">닉네임</td>
+        <td class="num" th:text="${#numbers.formatInteger(e.score, 1, 'COMMA')}">0</td>
+        <td class="num" th:text="${e.level}">1</td>
+        <td class="num" th:text="${e.clearedLines}">0</td>
+        <td class="num" th:text="${e.playDurationText}">0:00</td>
+        <td class="num muted" th:text="${e.createdAtText}">2026-12-14 12:00</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>

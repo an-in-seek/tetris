@@ -1,0 +1,1 @@
+{"name":"lock-phase-end","description":"마지막 블록을 입력 없이 두어 Lock 판정 중 고정되며 종료","rulesVersion":1,"seed":400,"inputLog":{"format":1,"endTick":41,"events":[[0,0],[0,0],[0,0],[0,0],[0,6],[1,0],[0,6],[1,1],[0,1],[0,6],[1,6],[1,6],[1,6],[1,6],[1,6],[1,6],[1,6],[1,6],[1,6]]},"expected":{"score":276,"level":1,"clearedLines":0,"endTick":41,"gameOverReason":"lockOut","boardHash":"e62b03bf"}}

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<dialog th:fragment="settingsDialog" id="settings-dialog" class="dialog settings-dialog" aria-labelledby="settings-title">
+  <form id="settings-form" method="dialog">
+    <p class="eyebrow">SETTINGS</p>
+    <h2 id="settings-title" class="dialog-title">설정</h2>
+
+    <fieldset class="field">
+      <legend>조작 감도 (DAS / ARR)</legend>
+      <div class="segmented">
+        <label><input type="radio" name="timing" value="slow"><span>느림<small>12 / 3</small></span></label>
+        <label><input type="radio" name="timing" value="normal"><span>보통<small>10 / 2</small></span></label>
+        <label><input type="radio" name="timing" value="fast"><span>빠름<small>8 / 1</small></span></label>
+      </div>
+      <p class="hint">좌우 키를 누르고 있을 때 연속 이동이 시작되는 시간과 반복 간격입니다 (단위 tick, 1/60초).</p>
+    </fieldset>
+
+    <fieldset class="field">
+      <legend>고스트 블록</legend>
+      <label class="switch"><input type="checkbox" name="ghost"><span>착지 위치 미리 보기</span></label>
+    </fieldset>
+
+    <fieldset class="field">
+      <legend>동작 줄이기</legend>
+      <div class="segmented">
+        <label><input type="radio" name="reducedMotion" value="system"><span>시스템 설정</span></label>
+        <label><input type="radio" name="reducedMotion" value="on"><span>켜기</span></label>
+        <label><input type="radio" name="reducedMotion" value="off"><span>끄기</span></label>
+      </div>
+    </fieldset>
+
+    <div class="dialog-actions">
+      <button class="btn btn-primary" type="submit" value="save">저장</button>
+      <button class="btn btn-ghost" type="submit" value="cancel" formnovalidate>취소</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

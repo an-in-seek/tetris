@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LUMINOXEL — Premium Neon Block Puzzle</title>
+  <link rel="icon" type="image/svg+xml" th:href="@{/assets/favicon.svg}">
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+  <script type="module" th:src="@{/js/home.js}"></script>
+</head>
+<body class="page page-home" th:attr="data-rules-version=${rulesVersion}">
+<header class="topbar">
+  <a class="logo" th:href="@{/}" aria-label="LUMINOXEL 메인 화면">LUMINOXEL</a>
+  <nav class="topbar-actions">
+    <a class="btn btn-ghost" th:href="@{/ranking}">랭킹</a>
+    <button id="settings-button" class="btn btn-ghost" type="button">설정</button>
+  </nav>
+</header>
+
+<main class="home">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">PREMIUM NEON BLOCK PUZZLE</p>
+      <h1 class="hero-title">LUMINOXEL</h1>
+      <p class="hero-sub">빛나는 크리스털 블록으로 줄을 채우고, 더 높은 레벨에 도전하세요.</p>
+      <div class="hero-actions">
+        <a id="start-button" class="btn btn-primary btn-large" th:href="@{/game}">게임 시작 <kbd>Enter</kbd></a>
+        <a class="btn btn-large" th:href="@{/ranking}">랭킹 보기</a>
+      </div>
+      <div class="best-card">
+        <span class="stat-label">MY BEST</span>
+        <span id="best-score" class="best-value">0</span>
+        <span class="best-note" th:text="|규칙 버전 v${rulesVersion} · 이 브라우저|">규칙 버전 v1</span>
+      </div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <canvas id="hero-canvas"></canvas>
+    </div>
+  </section>
+
+  <section class="howto" aria-labelledby="howto-title">
+    <h2 id="howto-title" class="section-title">게임 방법</h2>
+    <div class="howto-grid">
+      <div class="panel">
+        <h3>조작</h3>
+        <ul class="key-list">
+          <li><span><kbd>←</kbd><kbd>→</kbd></span>좌우 이동 (누르고 있으면 연속 이동)</li>
+          <li><span><kbd>↓</kbd></span>소프트 드롭</li>
+          <li><span><kbd>Space</kbd></span>하드 드롭</li>
+          <li><span><kbd>↑</kbd><kbd>X</kbd></span>시계 방향 회전</li>
+          <li><span><kbd>Z</kbd></span>반시계 방향 회전</li>
+          <li><span><kbd>C</kbd></span>홀드 (블록마다 한 번)</li>
+          <li><span><kbd>P</kbd><kbd>ESC</kbd></span>일시 정지</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>규칙</h3>
+        <ul class="rule-list">
+          <li>가로 한 줄을 빈틈없이 채우면 그 줄이 사라집니다.</li>
+          <li>10줄을 지울 때마다 레벨이 오르고 블록이 빨라집니다.</li>
+          <li>블록이 화면 위로 넘치면 게임이 끝납니다.</li>
+          <li>오른쪽 NEXT에서 다음 블록 5개를 미리 볼 수 있습니다.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>점수</h3>
+        <table class="score-table">
+          <tbody>
+          <tr><th scope="row">Single · 1줄</th><td>100 × 레벨</td></tr>
+          <tr><th scope="row">Double · 2줄</th><td>300 × 레벨</td></tr>
+          <tr><th scope="row">Triple · 3줄</th><td>500 × 레벨</td></tr>
+          <tr><th scope="row">Quad · 4줄</th><td>800 × 레벨</td></tr>
+          <tr><th scope="row">소프트 드롭</th><td>1점 / 행</td></tr>
+          <tr><th scope="row">하드 드롭</th><td>2점 / 행</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog th:replace="~{fragments/settings :: settingsDialog}"></dialog>
+
+<div id="toasts" class="toast-region" aria-live="polite"></div>
+</body>
+</html>

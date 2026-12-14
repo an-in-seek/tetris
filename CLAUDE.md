@@ -4,7 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 프로젝트 상태
 
-LUMINOXEL은 로컬 PC에서만 실행하는 웹 기반 낙하 블록 퍼즐 게임이다. 현재는 Phase 0(이름·디자인 확정)까지 끝났고, 코드는 Spring Boot 뼈대뿐이다.
+LUMINOXEL은 로컬 PC에서만 실행하는 웹 기반 낙하 블록 퍼즐 게임이다. PC 웹 MVP(PRD §14 Phase 1~6)를 구현했다. 다음은 Phase 7(모바일 웹)이다.
+
+- 엔진: `src/main/resources/static/js/engine/` (순수 JS, 브라우저·Node 공용)
+- 입력·렌더러·기록 등록 등 브라우저 코드: `static/js/client/`, 화면 진입점은 `static/js/main.js`(게임)와 `home.js`(메인)
+- 서버: `src/main/kotlin/.../{game,ranking,common}`, 기능별로 presentation / application / domain / infrastructure 계층
+- 테스트: `src/test/javascript/`(엔진·클라이언트), `src/test/fixtures/replays/`(골든 리플레이), `src/test/e2e/`(Playwright), `src/test/kotlin/`
 
 **[PRD.md](PRD.md)가 유일한 명세다.** 게임 규칙, 점수, 조작, API, DB 스키마, 테스트 범위, 개발 단계(§14)가 모두 여기 있다. 기능을 구현하기 전에 해당 절을 읽고, 수치나 동작을 추측하지 않는다. 명세와 코드가 어긋나거나 명세가 모호하면 코드에서 임의로 정하지 말고 PRD 개정을 제안한다.
 
@@ -18,8 +23,16 @@ LUMINOXEL은 로컬 PC에서만 실행하는 웹 기반 낙하 블록 퍼즐 게
 ./gradlew test --tests "*ApplicationTests.contextLoads"                         # 단일 테스트 메서드
 ```
 
-- JDK 25 toolchain, Kotlin 2.4.21, Spring Boot 4.2.0, Gradle Wrapper 9.9.4.
-- PRD상 Phase 1에서 PostgreSQL(Docker Compose, `bootRun` 시 자동 기동), Flyway, JS 단위 테스트(`node:test`), E2E(Playwright)가 추가된다. 추가되면 이 절을 갱신한다.
+```bash
+npm test                              # JS 단위 테스트 (node:test, check의 jsTest와 같다)
+node --test src/test/javascript/engine/engine.test.js   # JS 테스트 파일 하나
+npm run e2e                           # Playwright E2E (bootTestRun으로 18080 포트에 테스트 서버 기동)
+npm run golden                        # 골든 리플레이 기대값 재생성 (rules_version 변경 때만)
+```
+
+- JDK 25 toolchain, Kotlin 2.4.21, Spring Boot 4.2.0.
+- PostgreSQL 17은 `compose.yaml`로 정의되어 `bootRun` 시 자동 기동한다. 테스트와 `bootTestRun`은 Testcontainers의 일회용 DB를 쓴다. 스키마는 Flyway(`db/migration`)로만 바꾼다.
+- `check`는 Node로 JS 단위 테스트(`jsTest`)까지 돌린다. `package.json`은 테스트 도구 전용이며 런타임에 번들하지 않는다.
 
 ## 아키텍처 (PRD §2, §5, §11)
 

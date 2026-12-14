@@ -1,0 +1,19 @@
+# 로컬 개발용 PostgreSQL. `./gradlew bootRun` 시 Spring Boot Docker Compose 지원이 자동으로 기동한다 (PRD §11.3).
+# 프로젝트 이름을 고정해 저장소 폴더 이름이 바뀌어도 같은 볼륨을 쓴다.
+name: luminoxel
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: luminoxel
+      POSTGRES_USER: luminoxel
+      POSTGRES_PASSWORD: luminoxel
+    ports:
+      # 127.0.0.1의 임의 포트에만 연다. 실제 포트는 `docker compose port postgres 5432`로 확인한다.
+      - "127.0.0.1::5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+volumes:
+  postgres-data:

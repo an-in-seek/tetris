@@ -41,3 +41,8 @@ out/
 
 ### Oh My ClaudeCode ###
 .omc/
+
+### Node / Playwright ###
+node_modules/
+test-results/
+playwright-report/

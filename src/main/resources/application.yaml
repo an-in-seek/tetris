@@ -1,3 +1,26 @@
 spring:
   application:
     name: luminoxel
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          # PRD §8.5: JS·CSS는 매번 재검증한다. ETag는 common.WebConfig의 필터가 붙인다.
+          no-cache: true
+
+server:
+  # PRD §12: 기본은 127.0.0.1에만 바인딩한다. LAN 공개는 SERVER_ADDRESS=0.0.0.0 또는 --server.address로 켠다.
+  address: 127.0.0.1
+  port: 8080
+  tomcat:
+    # 5MB를 넘는 기록 등록 요청에 413을 보낸 뒤에도 남은 본문을 끝까지 읽어 버린다.
+    # 기본값(2MB)에서는 Tomcat이 연결을 끊어 브라우저가 413 대신 네트워크 오류를 받을 수 있다 (PRD §9.2, §13.2).
+    max-swallow-size: 64MB
+
+luminoxel:
+  # 서버가 받는 현재 게임 규칙 버전 (PRD §8.5)
+  rules-version: 1
