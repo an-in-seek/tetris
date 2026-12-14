@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 프로젝트 상태
 
-LUMINOXEL은 로컬 PC에서만 실행하는 웹 기반 낙하 블록 퍼즐 게임이다. PC 웹 MVP(PRD §14 Phase 1~6)를 구현했다. 다음은 Phase 7(모바일 웹)이다.
+LUMINOXEL은 로컬 PC에서만 실행하는 웹 기반 낙하 블록 퍼즐 게임이다. PC 웹 MVP(PRD §14 Phase 1~6)를 구현했다. 다음은 PRD v1.6에서 더한 요구사항의 코드 반영(§18 남은 일)이고, 그 뒤가 Phase 7(모바일 웹)이다.
 
 - 엔진: `src/main/resources/static/js/engine/` (순수 JS, 브라우저·Node 공용)
 - 입력·렌더러·기록 등록 등 브라우저 코드: `static/js/client/`, 화면 진입점은 `static/js/main.js`(게임)와 `home.js`(메인)

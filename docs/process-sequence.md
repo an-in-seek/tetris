@@ -66,10 +66,10 @@ sequenceDiagram
         end
         Browser->>Server: POST /api/v1/game-records
         opt 요청이 서버에 도착함
-            Server->>Server: 5MB 크기 제한 → JSON 객체와 gameId 형식 검사
-            alt 크기 또는 형식 오류
-                Server-->>Browser: 413 또는 400 응답 전송
-            else 크기와 형식 검사 통과
+            Server->>Server: Host·Origin·Content-Type → 5MiB 크기 제한 → JSON 객체와 gameId 형식 검사
+            alt 호스트, 출처, 미디어 타입, 크기 또는 형식 오류
+                Server-->>Browser: 403, 415, 413 또는 400 응답 전송
+            else 헤더, 크기, 형식 검사 통과
                 Server->>DB: gameId로 기존 기록 조회
                 DB-->>Server: 조회 결과
                 alt 이미 등록된 gameId
@@ -91,13 +91,20 @@ sequenceDiagram
                 end
             end
         end
-        alt 브라우저가 201 또는 200을 받음
+        alt 브라우저가 정수 rank가 담긴 201 또는 200을 받음
             Browser->>Queue: 대기 항목이 있으면 삭제
             Browser-->>Player: 등록 성공 및 순위 표시
         else 브라우저가 400·409·413을 받음
             Browser->>Queue: 대기 항목이 있으면 삭제
             Browser-->>Player: 등록 실패 사유 안내
-        else 브라우저가 응답을 받지 못함
+        else 브라우저가 403·415를 받음
+            Browser->>Queue: 등록 요청 보관
+            alt 보관 성공
+                Browser-->>Player: 페이지 주소 확인과 새로 고침 안내
+            else 보관 실패
+                Browser-->>Player: 보관 실패 안내 및 현재 화면에서 다시 등록 가능
+            end
+        else 응답 없음(10초 타임아웃 포함), 5xx, 정수 rank를 읽을 수 없는 201·200
             Browser->>Queue: 등록 요청 보관
             alt 보관 성공
                 Browser-->>Player: 재시도 버튼 표시
